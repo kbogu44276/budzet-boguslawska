@@ -3,6 +3,9 @@ package pl.zut.budget;
 import pl.zut.budget.model.Category;
 import pl.zut.budget.model.Money;
 import pl.zut.budget.model.Transaction;
+import pl.zut.budget.model.Income;
+import pl.zut.budget.model.Expense;
+import pl.zut.budget.model.Transfer;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,9 +44,10 @@ public class Main {
     }
 
     private static void addSamples() {
-        transactions.add(new Transaction(LocalDate.of(2026,10,1), Money.of("5200,00","PLN"), Category.SALARY, "Wynagrodzenie"));
-        transactions.add(new Transaction(LocalDate.of(2026,10,2), Money.of("-45,90","PLN"), Category.FOOD, "Biedronka"));
-        transactions.add(new Transaction(LocalDate.of(2026,10,5), Money.of("-120,00","PLN"), Category.TRANSPORT, "Orlen"));
+        transactions.add(Income.of(LocalDate.of(2026, 10, 1), Money.of("5200,00", CURRENCY), Category.SALARY, "Wynagrodzenie"));
+        transactions.add(Expense.of(LocalDate.of(2026, 10, 2), Money.of("45,90", CURRENCY), Category.FOOD, "Biedronka"));
+        transactions.add(Expense.of(LocalDate.of(2026, 10, 5), Money.of("120,00", CURRENCY), Category.TRANSPORT, "Orlen"));
+        transactions.add(Transfer.of(LocalDate.of(2026, 10, 6), Money.of("500,00", CURRENCY), "ROR", "Oszczędności", "Na wakacje"));
     }
 
     private static void printMenu() {
@@ -58,57 +62,52 @@ public class Main {
 
     private static void add() {
         try {
-            String date = IO.readln("Data (RRRR-MM-DD): ");
-            String amount = IO.readln("Kwota (np. -45,90): ");
-
-            Category[] categories = Category.values();
-
-            IO.println("Wybierz kategorię numerem:");
-            for (int i = 0; i < categories.length; i++) {
-                IO.println((i + 1) + ". " + categories[i].getLabel());
-            }
-            int numer = Integer.parseInt(IO.readln("> "));
-            Category category = categories[numer - 1];
-            String description = IO.readln("Opis: ");
-
-            Transaction t = new Transaction(
-                    LocalDate.parse(date),
-                    Money.of(amount, CURRENCY),
-                    category,
-                    description
-            );
+            String type = IO.readln("Typ (1 przychód, 2 wydatek, 3 przelew): ").strip();
+            LocalDate date = LocalDate.parse(IO.readln("Data (RRRR-MM-DD): "));
+            Money amount = Money.of(IO.readln("Kwota (np. 45,90): "), CURRENCY);
+            Transaction t = switch (type) {
+                case "1" -> Income.of(date, amount, readCategory(), IO.readln("Opis: "));
+                case "2" -> Expense.of(date, amount, readCategory(), IO.readln("Opis: "));
+                case "3" -> Transfer.of(date, amount, IO.readln("Z konta: "), IO.readln("Na konto: "), IO.readln("Opis: "));
+                default -> throw new IllegalArgumentException("Nieznany typ: " + type);
+            };
             transactions.add(t);
-            IO.println("Dodano transakcję.");
         } catch (RuntimeException e) {
             IO.println("Nie dodano transakcji: " + e.getMessage());
         }
     }
 
+    private static Category readCategory() {
+        Category[] all = Category.values();
+        for (int i = 0; i < all.length; i++) {
+            IO.println((i + 1) + ". " + all[i].getLabel());
+        }
+        int number = Integer.parseInt(IO.readln("Kategoria (numer): ").strip());
+        return all[number - 1];
+    }
+
+
 
     private static void list() {
-        for (Transaction t : transactions){
-            IO.println(t);
+        for (Transaction t : transactions) {
+            IO.println(TransactionFormatter.describe(t));
         }
     }
 
     private static void sum() {
-        // TODO policz sumę kwot (uwaga: przecinek jako separator dziesiętny)
-        Money income = Money.of("0",CURRENCY);
-        Money expenses = Money.of("0",CURRENCY);
-
-        for(Transaction t : transactions){
-            Money kwota = t.getAmount();
-
-            if(kwota.isNegative()){
-                expenses = expenses.minus(kwota);
-            }else {
-                income = income.plus(kwota);
+        Money income = Money.of("0", CURRENCY);
+        Money expenses = Money.of("0", CURRENCY);
+        Money balance = Money.of("0", CURRENCY);
+        for (Transaction t : transactions) {
+            switch (t) {
+                case Income i -> income = income.plus(i.amount());
+                case Expense e -> expenses = expenses.minus(e.amount());
+                case Transfer _ -> { }
             }
+            balance = balance.plus(t.signedAmount());
         }
-
-        Money saldo = income.minus(expenses);
-        IO.println("Wpływy: " + income.amount() + " " + CURRENCY);
+        IO.println("Wpływy:  " + income.amount() + " " + CURRENCY);
         IO.println("Wydatki: " + expenses.amount() + " " + CURRENCY);
-        IO.println("Saldo:   " + saldo.amount() + " " + CURRENCY);
+        IO.println("Saldo:   " + balance.amount() + " " + CURRENCY);
     }
 }

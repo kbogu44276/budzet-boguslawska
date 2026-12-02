@@ -35,6 +35,14 @@ public record Money(BigDecimal amount, String currency) {
         return amount.signum() < 0;
     }
 
+    public boolean isPositive() {
+        return amount.signum() > 0;
+    }
+
+    public Money negate() {
+        return new Money(amount.negate(), currency);
+    }
+
 
 }
 
