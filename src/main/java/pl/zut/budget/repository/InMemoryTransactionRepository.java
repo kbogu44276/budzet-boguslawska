@@ -1,6 +1,7 @@
 package pl.zut.budget.repository;
 
 import pl.zut.budget.model.Transaction;
+import pl.zut.budget.exception.TransactionNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -25,7 +26,7 @@ public class InMemoryTransactionRepository implements TransactionRepository {
             // uzupełnij: jeśli id obiektu zgadza się z parametrem, zwróć obiekt
             if (t.id() == id) return t;
         }
-        return null;
+        throw new TransactionNotFoundException(id);
     }
 
     @Override
