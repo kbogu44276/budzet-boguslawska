@@ -8,12 +8,14 @@ import pl.zut.budget.model.Expense;
 import pl.zut.budget.model.Transfer;
 import pl.zut.budget.repository.TransactionRepository;
 import pl.zut.budget.repository.InMemoryTransactionRepository;
-import java.time.format.DateTimeParseException;
-import java.util.List;
 import pl.zut.budget.exception.AppException;
 import pl.zut.budget.exception.ValidationException;
 import pl.zut.budget.exception.TransactionNotFoundException;
+import pl.zut.budget.service.ReportService;
 
+
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.time.LocalDate;
 
 public class Main {
@@ -21,6 +23,8 @@ public class Main {
     private static final String CURRENCY = "PLN";
     //private static final List<Transaction> transactions = new ArrayList<>();
     private static final TransactionRepository repository = new InMemoryTransactionRepository();
+    private static final ReportService reports = new ReportService(repository);
+
 
     public static void main(String[] args) {
         addSamples();
@@ -39,6 +43,7 @@ public class Main {
                     case "3" -> sum();
                     case "4" -> find();
                     case "5" -> remove();
+                    case "6" -> report();
                     case "0" -> running = false;
                     default -> IO.println("Nieznana opcja: " + choice);
                 }
@@ -68,6 +73,7 @@ public class Main {
                 3. Suma
                 4. Znajdź transakcję po id
                 5. Usuń transakcję po id
+                6. Raporty
                 0. Wyjście""");
     }
 
@@ -165,5 +171,30 @@ public class Main {
             throw new TransactionNotFoundException(id);
         }
         IO.println("Usunięto transakcję: " + id);
+    }
+    private static void report() {
+        String kind = read("Raport (1 data, 2 kategoria wydatku, 3 największe wydatki, 4 opis): ");
+        List<Transaction> result = switch (kind) {
+            case "1" -> reports.byDate();
+            case "2" -> reports.expenses(readCategory());
+            case "3" -> reports.topExpenses(readLimit());
+            case "4" -> reports.byDescription();
+            default -> throw new ValidationException(List.of("Nieznany raport: " + kind));
+        };
+        if (result.isEmpty()) {
+            IO.println("Brak wyników.");
+        }
+        for (Transaction t : result) {
+            IO.println(TransactionFormatter.describe(t));
+        }
+    }
+
+    private static int readLimit() {
+        String text = read("Ile wyników: ");
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new ValidationException(List.of("Zła liczba wyników: " + text), e);
+        }
     }
 }
