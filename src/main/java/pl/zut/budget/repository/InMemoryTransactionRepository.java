@@ -1,42 +1,40 @@
 package pl.zut.budget.repository;
 
-import pl.zut.budget.model.Transaction;
 import pl.zut.budget.exception.TransactionNotFoundException;
-import java.util.ArrayList;
+import pl.zut.budget.model.Transaction;
 import java.util.List;
 import java.util.Objects;
 
 public class InMemoryTransactionRepository implements TransactionRepository {
-    private final List<Transaction> transactions = new ArrayList<>();
+    private final Repository<Transaction, Long> transactions = new InMemoryRepository<>();
 
     @Override
     public void add(Transaction transaction) {
-        // uzupełnij: dodaj do transactions obiekt sprawdzony przez Objects.requireNonNull
-        transactions.add(Objects.requireNonNull(transaction, "transaction"));
-    }
-
-    @Override
-    public List<Transaction> findAll() {
-        return new ArrayList<>(transactions);
+        Objects.requireNonNull(transaction, "transaction");
+        transactions.add(transaction.id(), transaction);
     }
 
     @Override
     public Transaction findById(long id) {
-        for (Transaction t : transactions) {
-            // uzupełnij: jeśli id obiektu zgadza się z parametrem, zwróć obiekt
-            if (t.id() == id) return t;
+        Transaction found = transactions.findById(id);
+        if (found == null) {
+            throw new TransactionNotFoundException(id);
         }
-        throw new TransactionNotFoundException(id);
+        return found;
+    }
+
+    @Override
+    public List<Transaction> findAll() {
+        return transactions.findAll();
     }
 
     @Override
     public boolean remove(long id) {
-        for (int i = 0; i < transactions.size(); i++) {
-            if (transactions.get(i).id() == id) {
-                transactions.remove(i);
-                return true;
-            }
-        }
-        return false;
+        return transactions.remove(id);
+    }
+
+    @Override
+    public int count() {
+        return transactions.count();
     }
 }
